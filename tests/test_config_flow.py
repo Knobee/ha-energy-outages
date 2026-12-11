@@ -69,7 +69,9 @@ async def test_user_discovers_regions_and_queues(hass, directory):
     assert result["result"].minor_version == 2
 
 
-async def test_region_district_community_city(hass, directory):
+@pytest.mark.parametrize(("language", "title"), [("en", "Bucha"), ("uk", "Буча")])
+async def test_region_district_community_city(hass, directory, language, title):
+    hass.config.language = language
     form = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}, data={"area": "kyivska-oblast"}
     )
@@ -87,7 +89,8 @@ async def test_region_district_community_city(hass, directory):
             form["flow_id"], {"queue": "2.2"}
         )
         await hass.async_block_till_done()
-    assert result["title"] == "Буча"
+    assert result["title"] == title
+    assert result["data"]["locality_name"] == "Буча"
     assert result["data"]["locality_id"] == directory["city"]["katottg"]
     assert result["result"].unique_id == "kyivska-oblast_regional_operator_2.2"
 

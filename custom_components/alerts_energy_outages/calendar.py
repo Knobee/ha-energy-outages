@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_ENTITY_UNIQUE_ID, DOMAIN, SITE_URL
 from .coordinator import AlertsEnergyCoordinator, schedule_day_status
 from .forecast import dated_outage_periods, interval_outage_type, utc_midnight
+from .names import display_name
 from .schedule import normalize_day
 
 
@@ -168,7 +169,8 @@ class AlertsEnergyCalendar(CoordinatorEntity[AlertsEnergyCoordinator], CalendarE
             end=period.end,
             summary=summary,
             description="\n".join(description),
-            location=self._location,
+            location=self._location
+            and display_name(self._location, self.hass.config.language),
             uid=f"{self.unique_id}_{int(period.start.timestamp())}",
         )
 

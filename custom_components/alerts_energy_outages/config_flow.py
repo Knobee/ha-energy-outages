@@ -31,6 +31,7 @@ from .const import (
     MIN_SCAN_INTERVAL_MINUTES,
     SITE_URL,
 )
+from .names import display_name
 
 SKIP_LOCALITY = "__skip__"
 PREVIOUS_LOCALITY = "__back__"
@@ -67,6 +68,21 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
     def async_get_options_flow(config_entry: ConfigEntry) -> AlertsEnergyOptionsFlow:
         """Offer polling options without repeating regional setup."""
         return AlertsEnergyOptionsFlow(config_entry)
+
+    def _labels(self, names: dict[str, str]) -> dict[str, str]:
+        """Source names for the Ukrainian UI, romanized and re-sorted otherwise."""
+        language = self.hass.config.language
+        if language == "uk":
+            return names
+        return dict(
+            sorted(
+                ((key, display_name(name, language)) for key, name in names.items()),
+                key=lambda item: item[1],
+            )
+        )
+
+    def _name(self, name: str) -> str:
+        return display_name(name, self.hass.config.language)
 
     async def _async_api(self) -> AlertsEnergyApi:
         return await async_get_api(self.hass)
@@ -138,7 +154,7 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
             if self._entry
             else DEFAULT_AREA
         )
-        choices = {key: area.name for key, area in areas.items()}
+        choices = self._labels({key: area.name for key, area in areas.items()})
         schema = vol.Schema(
             {
                 vol.Required(
@@ -203,12 +219,14 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
             choices[RETRY_LOCALITY] = (
                 "Повторити завантаження" if ukrainian else "Retry loading"
             )
-        choices.update({key: child.name for key, child in children.items()})
+        choices.update(
+            self._labels({key: child.name for key, child in children.items()})
+        )
         return self.async_show_form(
             step_id="locality",
             data_schema=vol.Schema({vol.Required("locality"): select(choices)}),
             errors=errors,
-            description_placeholders={"territory": parent.name},
+            description_placeholders={"territory": self._name(parent.name)},
         )
 
     async def async_step_operator(
@@ -248,7 +266,7 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
                         default=preferred
                         if preferred in operators
                         else next(iter(operators), ""),
-                    ): select(operators)
+                    ): select(self._labels(operators))
                 }
             )
             if operators
@@ -258,7 +276,7 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
                 else "Choose another region"
             ),
             errors=errors,
-            description_placeholders={"area": self._selection["area_name"]},
+            description_placeholders={"area": self._name(self._selection["area_name"])},
         )
 
     async def async_step_queue(
@@ -297,8 +315,9 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
                 title = user_input.get(CONF_NAME) or (
                     self._entry.title
                     if self._entry
-                    else self._selection["locality_name"]
-                    or self._selection["area_name"]
+                    else self._name(
+                        self._selection["locality_name"] or self._selection["area_name"]
+                    )
                 )
                 if self._entry:
                     data[CONF_ENTITY_UNIQUE_ID] = (
@@ -338,8 +357,10 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
                         CONF_NAME,
                         default=self._entry.title
                         if self._entry
-                        else self._selection["locality_name"]
-                        or self._selection["area_name"],
+                        else self._name(
+                            self._selection["locality_name"]
+                            or self._selection["area_name"]
+                        ),
                     ): str,
                     vol.Required("queue", default=default_queue): select(
                         {queue: queue for queue in self._queues}
@@ -353,7 +374,9 @@ class AlertsEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type:
                 else "Choose another operator"
             ),
             errors=errors,
-            description_placeholders={"operator": self._selection["operator_name"]},
+            description_placeholders={
+                "operator": self._name(self._selection["operator_name"])
+            },
         )
 
 
