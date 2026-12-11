@@ -372,9 +372,11 @@ def notification_blueprint(hass):
     destination.write_text(BLUEPRINT.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-@pytest.mark.parametrize("default_action", [False, True])
+@pytest.mark.parametrize(
+    ("default_action", "language"), [(False, None), (True, None), (False, "en")]
+)
 async def test_notification_blueprint_runs_and_skips_replays(
-    hass, entry, schedule, notification_blueprint, default_action
+    hass, entry, schedule, notification_blueprint, default_action, language
 ):
     calls = async_mock_service(
         hass,
@@ -384,6 +386,8 @@ async def test_notification_blueprint_runs_and_skips_replays(
     with patch(FETCH, return_value=[schedule]) as fetch:
         coordinator, entity = await setup(hass, entry)
         inputs = {"schedule_event": entity}
+        if language:
+            inputs["message_language"] = language
         if not default_action:
             inputs["notification_actions"] = [
                 {
@@ -418,9 +422,15 @@ async def test_notification_blueprint_runs_and_skips_replays(
         await coordinator.async_refresh()
         await hass.async_block_till_done()
         assert len(calls) == 2
-        assert "без відключень за графіком" in calls[1].data["message"]
-        assert "Додано: 12:30–13:00" in calls[0].data["message"]
-        assert "Скасовано: 12:00–12:30" in calls[0].data["message"]
+        if language == "en":
+            assert "no scheduled outages" in calls[1].data["message"]
+            assert "Added: 12:30–13:00" in calls[0].data["message"]
+            assert "Cancelled: 12:00–12:30" in calls[0].data["message"]
+            assert "Додано" not in calls[0].data["message"]
+        else:
+            assert "без відключень за графіком" in calls[1].data["message"]
+            assert "Додано: 12:30–13:00" in calls[0].data["message"]
+            assert "Скасовано: 12:00–12:30" in calls[0].data["message"]
         await coordinator.async_refresh()
         await hass.async_block_till_done()
         assert len(calls) == 2

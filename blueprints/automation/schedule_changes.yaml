@@ -1,21 +1,38 @@
 blueprint:
-  name: "Alerts Energy: сповіщення про зміну графіка"
+  name: "Alerts Energy: сповіщення про зміну графіка / schedule change notification"
   description: >-
     Сповіщає про публікацію або зміну графіка сьогодні чи завтра.
     Виберіть сутність «Зміна графіка» своєї черги.
     Типово створює сповіщення в Home Assistant. Для телефона чи іншого
     каналу виберіть відповідну дію та вкажіть у її полі повідомлення
     {{ notification_message }}. Заголовок доступний як {{ notification_title }}.
+    Мову повідомлення можна змінити.
+
+    Notifies when today's or tomorrow's schedule is published or changes.
+    Select your queue's "Schedule change" entity. By default it creates a
+    Home Assistant notification. For a phone or another channel, select its
+    action and put {{ notification_message }} in the message field; the title
+    is {{ notification_title }}. Set the message language to English below.
   domain: automation
   input:
     schedule_event:
-      name: Зміна графіка
+      name: Зміна графіка / Schedule change
       selector:
         entity:
           domain: event
           integration: alerts_energy_outages
+    message_language:
+      name: Мова повідомлення / Message language
+      default: uk
+      selector:
+        select:
+          options:
+            - label: Українська
+              value: uk
+            - label: English
+              value: en
     notification_actions:
-      name: Дії сповіщення
+      name: Дії сповіщення / Notification actions
       description: "Текст повідомлення: {{ notification_message }}"
       default:
         - service: persistent_notification.create
@@ -43,19 +60,36 @@ condition:
          and trigger.to_state.attributes.get('event_type') == 'schedule_changed' }}
 action:
   - variables:
-      notification_title: Графік відключень оновлено
+      message_language: !input message_language
+      text: >-
+        {{ {
+          'title': 'Outage schedule updated', 'queue': 'Queue',
+          'published': 'Schedule published', 'changed': 'Schedule changed',
+          'classification': 'Interval types clarified; total hours unchanged.',
+          'possible': 'Possible outages', 'not_guaranteed': '(not guaranteed to apply)',
+          'planned': 'Planned outages', 'added': 'Added', 'removed': 'Cancelled',
+          'after': 'Schedule for planning', 'none': 'no scheduled outages'
+        } if message_language == 'en' else {
+          'title': 'Графік відключень оновлено', 'queue': 'Черга',
+          'published': 'Опубліковано графік', 'changed': 'Змінено графік',
+          'classification': 'Уточнено тип інтервалів без зміни загальних годин.',
+          'possible': 'Можливі відключення', 'not_guaranteed': '(застосування не гарантоване)',
+          'planned': 'Планові відключення', 'added': 'Додано', 'removed': 'Скасовано',
+          'after': 'Графік для планування', 'none': 'без відключень за графіком'
+        } }}
+      notification_title: "{{ text.title }}"
       notification_message: |-
         {% set data = trigger.to_state.attributes -%}
-        Черга {{ data.queue }} · {{ data.area }} · {{ data.operator }}
+        {{ text.queue }} {{ data.queue }} · {{ data.area }} · {{ data.operator }}
         {% for change in data.changes %}
-        {{ change.date }}: {{ 'Опубліковано графік' if change.change_type == 'published' else 'Змінено графік' }}.
-        {% if change.get('classification_changed', false) %}Уточнено тип інтервалів без зміни загальних годин.
-        {% endif %}{% if change.get('possible') %}Можливі відключення: {% for p in change.possible %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %} (застосування не гарантоване).
-        {% endif %}{% if change.get('planned') %}Планові відключення: {% for p in change.planned %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %}.
+        {{ change.date }}: {{ text.published if change.change_type == 'published' else text.changed }}.
+        {% if change.get('classification_changed', false) %}{{ text.classification }}
+        {% endif %}{% if change.get('possible') %}{{ text.possible }}: {% for p in change.possible %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %} {{ text.not_guaranteed }}.
+        {% endif %}{% if change.get('planned') %}{{ text.planned }}: {% for p in change.planned %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %}.
         {% endif %}
-        {% if change.added %}Додано: {% for p in change.added %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %}.
-        {% endif %}{% if change.removed %}Скасовано: {% for p in change.removed %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %}.
-        {% endif %}Графік для планування: {% for p in change.after %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% else %}без відключень за графіком{% endfor %}.
+        {% if change.added %}{{ text.added }}: {% for p in change.added %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %}.
+        {% endif %}{% if change.removed %}{{ text.removed }}: {% for p in change.removed %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% endfor %}.
+        {% endif %}{{ text.after }}: {% for p in change.after %}{{ p.start }}–{{ p.end }}{{ '; ' if not loop.last else '' }}{% else %}{{ text.none }}{% endfor %}.
         {% endfor %}
   - choose: []
     default: !input notification_actions

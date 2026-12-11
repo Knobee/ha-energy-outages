@@ -131,7 +131,7 @@ For automations, use typed timestamps, the binary sensor and machine attributes 
 
 1. Import the [notification blueprint](https://github.com/rodion981/ha-energy-outages/blob/main/blueprints/automation/schedule_changes.yaml) through **Settings → Automations & scenes → Blueprints → Import blueprint**. HACS installs the integration; import the blueprint separately.
 2. Create an automation from the blueprint and select your queue's **Schedule change** event entity.
-3. Keep the default action for a notification inside Home Assistant. For a phone or another channel, select its notification action and put `{{ notification_message }}` in the message field; `{{ notification_title }}` is also available. The supplied message is Ukrainian.
+3. Keep the default action for a notification inside Home Assistant. For a phone or another channel, select its notification action and put `{{ notification_message }}` in the message field; `{{ notification_title }}` is also available. The message is Ukrainian by default; set **Message language** to English for an English message.
 4. Save and enable the automation. Disable equivalent older schedule-change automations if you do not want duplicate messages from separate automations.
 
 The message includes the queue, date, added/cancelled intervals and the full new schedule. It covers both today and tomorrow, including a newly published schedule without outages. One observed update changing both days produces one notification. The integration itself does not select or contact a notification service.
